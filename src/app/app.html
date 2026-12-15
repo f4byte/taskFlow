@@ -1,24 +1,60 @@
+<!-- Page heading -->
 <h2>taskFlow</h2>
 
-<input placeholder="Write your task here"
-[value]="newTodo()"
-(input)="newTodo.set($event.target.value)"
->
+<!--
+  [(ngModel)]="newTodo" is two-way binding:
+    - class -> input: the input shows whatever newTodo holds
+    - input -> class: when you type, newTodo updates automatically
+  Note: no () after newTodo here, because we pass the signal itself.
+
+  (keyup.enter)="addTodo()" calls addTodo() when the Enter key is released.
+-->
+<input [(ngModel)]="newTodo" placeholder="Write your task here" (keyup.enter)="addTodo()">
+
+<!-- (click) is event binding: runs addTodo() when the button is clicked -->
 <button (click)="addTodo()">Add</button>
 
+<!--
+  {{ }} is interpolation: it shows a value as text.
+  Here we use newTodo() WITH parentheses to read the signal's value.
+  As you type, this line updates instantly. It proves the binding works.
+-->
+<p>You are typing: {{ newTodo() }}</p>
+
+<!-- Horizontal line to separate the input from the list -->
 <hr>
 
+<!-- Unordered list that will hold all tasks -->
 <ul>
+  <!--
+    @for loops over the array. todos() reads the signal's current list.
+    "todo" is the current item in each loop.
+    track $index tells Angular to identify each item by its position,
+    which helps it update the list efficiently.
+  -->
   @for (todo of todos(); track $index) {
-    <li>
-      <!-- <span> {{ $index +1}} </span> -->
-      <span>{{ todo.text}} </span>
-      <!-- <span (click)="toggleTodo($index)"
-        [style.text-decoration]="todo.done ? 'line-through' : 'none' ">
-        {{ todo.text}}
-      </span> -->
+  <li>
+    <!--
+      Checkbox with two-way binding to todo.done.
+      Checking it sets todo.done to true, unchecking sets it to false.
+      This binds to a plain object property, not a signal, so no ().
+    -->
+    <input type="checkbox" [(ngModel)]="todo.done">
 
-      <!-- <button (click)="deleteTodo($index)">delete</button> -->
-    </li>
+    <!--
+      [style.text-decoration] binds one CSS property to an expression.
+      The ternary "condition ? A : B" means:
+        if todo.done is true  -> 'line-through' (crossed out)
+        otherwise             -> 'none' (normal)
+      {{ todo.text }} shows the task's name.
+    -->
+    <span [style.text-decoration]="todo.done ? 'line-through' : 'none'">{{ todo.text }}</span>
+
+    <!--
+      Calls deleteTodo and passes this item's position ($index),
+      so the component knows which task to remove.
+    -->
+    <button (click)="deleteTodo($index)">delete</button>
+  </li>
   }
 </ul>
