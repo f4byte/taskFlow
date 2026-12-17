@@ -47,7 +47,7 @@
         if todo.done is true  -> 'line-through' (crossed out)
         otherwise             -> 'none' (normal)
       {{ todo.text }} shows the task's name.
-    -->
+    --> 
     <span [style.text-decoration]="todo.done ? 'line-through' : 'none'">{{ todo.text }}</span>
 
     <!--

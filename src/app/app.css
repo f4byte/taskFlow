@@ -1,0 +1,9 @@
+h2 {
+  color: royalblue;
+}
+
+.done {
+  text-decoration: line-through;
+  color: gray;
+}
+
