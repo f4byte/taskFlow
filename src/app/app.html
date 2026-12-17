@@ -13,6 +13,7 @@
 <input
   placeholder="Write your task here"
   [value]="newTodo()"
+  [class.too-long]="newTodo().length > maxLength"
   (input)="newTodo.set($event.target.value)"
   (keyup.enter)="addTodo()"
   (keyup.escape)="cancelEdit()">
@@ -34,11 +35,15 @@
 }
 
 <!--
-  @if: this line exists only while the input has text
-  (an empty string is falsy). Interpolation {{ }} shows the text.
+  NEW: [style.x] bindings set inline CSS values that are CALCULATED:
+    [style.color]        -> red when too long, otherwise green
+    [style.font-size.px] -> ".px" adds the unit, so this means 14px
+  {{ }} shows the current length and the limit, e.g. "12 / 30".
 -->
 @if (newTodo()) {
-  <p>You are typing: {{ newTodo() }}</p>
+  <p [style.color]="newTodo().length > maxLength ? 'red' : 'green'" [style.font-size.px]="14">
+    {{ newTodo().length }} / {{ maxLength }}
+  </p>
 }
 
 <!-- Horizontal line separating the input from the list -->
@@ -63,11 +68,11 @@
     <input type="checkbox" [checked]="todo.done" (change)="toggleDone($index)">
 
     <!--
-      [style.text-decoration]: property binding for one CSS property.
-      Ternary: done is true -> 'line-through' (crossed out), else 'none'.
-      {{ $index + 1 }} shows 1, 2, 3 instead of 0, 1, 2.
+      CHANGED: [class.done] replaces [style.text-decoration].
+      One class, one condition: "done" is added when todo.done is true.
+      The look (line-through, gray) now lives in app.css.
     -->
-    <span [style.text-decoration]="todo.done ? 'line-through' : 'none'">
+    <span [class.done]="todo.done">
       {{ $index + 1 }}. {{ todo.text }}
     </span>
 

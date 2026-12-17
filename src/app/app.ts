@@ -2,13 +2,16 @@
 // signal: creates a reactive value that Angular tracks for changes
 import { Component, signal } from '@angular/core';
 
+// NgClass: the directive behind [ngClass]. It must be imported to be used.
+import { NgClass } from '@angular/common';
+
 // FormsModule: provides ngModel. Your template no longer uses ngModel,
 // so this import is optional now (see the note at the end).
 import { FormsModule } from '@angular/forms';
 
 @Component({
   // Things the template needs are listed here (standalone component).
-  imports: [FormsModule],
+  imports: [FormsModule, NgClass],
 
   // The HTML tag name for this component (<app-root></app-root> in index.html)
   selector: 'app-root',
@@ -33,6 +36,10 @@ export class App {
   // null means "not editing", so the form is in normal "Add" mode.
   // number | null means the signal holds either a number or null.
   editingIndex = signal<number | null>(null);
+
+  // NEW: the maximum comfortable task length.
+  // The template compares the typed text length with this number.
+  maxLength = 30; 
 
   // Runs when the user clicks "Add"/"Update" or presses Enter.
   // It works in two modes: add a new task, or update the task being edited.
