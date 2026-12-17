@@ -2,58 +2,82 @@
 <h2>taskFlow</h2>
 
 <!--
-  [(ngModel)]="newTodo" is two-way binding:
-    - class -> input: the input shows whatever newTodo holds
-    - input -> class: when you type, newTodo updates automatically
-  Note: no () after newTodo here, because we pass the signal itself.
+  Manual two-way binding, written as two separate halves:
+    [value]="newTodo()"  -> property binding: class -> input (shows the signal's value)
+    (input)="..."        -> event binding: input -> class (saves what you type)
+  $event.target.value is the text currently in the input.
 
-  (keyup.enter)="addTodo()" calls addTodo() when the Enter key is released.
+  (keyup.enter)="addTodo()" -> pressing Enter adds or updates.
+  (keyup.escape)="cancelEdit()" -> pressing Escape cancels editing.
 -->
-<input [(ngModel)]="newTodo" placeholder="Write your task here" (keyup.enter)="addTodo()">
-
-<!-- (click) is event binding: runs addTodo() when the button is clicked -->
-<button (click)="addTodo()">Add</button>
+<input
+  placeholder="Write your task here"
+  [value]="newTodo()"
+  (input)="newTodo.set($event.target.value)"
+  (keyup.enter)="addTodo()"
+  (keyup.escape)="cancelEdit()">
 
 <!--
-  {{ }} is interpolation: it shows a value as text.
-  Here we use newTodo() WITH parentheses to read the signal's value.
-  As you type, this line updates instantly. It proves the binding works.
+  Event binding: (click) runs addTodo().
+  {{ }} with a ternary picks the button text:
+    editingIndex() is null -> normal mode -> "Add"
+    otherwise              -> edit mode   -> "Update"
 -->
-<p>You are typing: {{ newTodo() }}</p>
+<button (click)="addTodo()">{{ editingIndex() === null ? 'Add' : 'Update' }}</button>
 
-<!-- Horizontal line to separate the input from the list -->
+<!--
+  @if: the Cancel button exists only while editing.
+  In normal mode it is removed from the page completely.
+-->
+@if (editingIndex() !== null) {
+  <button (click)="cancelEdit()">Cancel</button>
+}
+
+<!--
+  @if: this line exists only while the input has text
+  (an empty string is falsy). Interpolation {{ }} shows the text.
+-->
+@if (newTodo()) {
+  <p>You are typing: {{ newTodo() }}</p>
+}
+
+<!-- Horizontal line separating the input from the list -->
 <hr>
 
-<!-- Unordered list that will hold all tasks -->
 <ul>
   <!--
-    @for loops over the array. todos() reads the signal's current list.
-    "todo" is the current item in each loop.
-    track $index tells Angular to identify each item by its position,
-    which helps it update the list efficiently.
+    @for: repeats the <li> once per task.
+      - todos() reads the signal's list
+      - "todo" is the current task
+      - track $index: Angular identifies each <li> by its position
+        (required in @for)
+      - $index is available inside the loop (0, 1, 2 ...)
   -->
   @for (todo of todos(); track $index) {
   <li>
     <!--
-      Checkbox with two-way binding to todo.done.
-      Checking it sets todo.done to true, unchecking sets it to false.
-      This binds to a plain object property, not a signal, so no ().
+      Checkbox without ngModel:
+        [checked]="todo.done" -> class -> template (shows the state)
+        (change)="toggleDone($index)" -> template -> class (flips it)
     -->
-    <input type="checkbox" [(ngModel)]="todo.done">
+    <input type="checkbox" [checked]="todo.done" (change)="toggleDone($index)">
 
     <!--
-      [style.text-decoration] binds one CSS property to an expression.
-      The ternary "condition ? A : B" means:
-        if todo.done is true  -> 'line-through' (crossed out)
-        otherwise             -> 'none' (normal)
-      {{ todo.text }} shows the task's name.
-    --> 
-    <span [style.text-decoration]="todo.done ? 'line-through' : 'none'">{{ todo.text }}</span>
-
-    <!--
-      Calls deleteTodo and passes this item's position ($index),
-      so the component knows which task to remove.
+      [style.text-decoration]: property binding for one CSS property.
+      Ternary: done is true -> 'line-through' (crossed out), else 'none'.
+      {{ $index + 1 }} shows 1, 2, 3 instead of 0, 1, 2.
     -->
+    <span [style.text-decoration]="todo.done ? 'line-through' : 'none'">
+      {{ $index + 1 }}. {{ todo.text }}
+    </span>
+
+    <!-- Label shown only on the task that is being edited -->
+    @if (editingIndex() === $index) {
+      <em>(editing)</em>
+    }
+
+    <!-- Pass this task's position so the class knows which one to edit/delete -->
+    <button (click)="editTodo($index)">edit</button>
     <button (click)="deleteTodo($index)">delete</button>
   </li>
   }

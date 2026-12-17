@@ -2,59 +2,112 @@
 // signal: creates a reactive value that Angular tracks for changes
 import { Component, signal } from '@angular/core';
 
-// FormsModule: provides the ngModel directive needed for two-way binding
+// FormsModule: provides ngModel. Your template no longer uses ngModel,
+// so this import is optional now (see the note at the end).
 import { FormsModule } from '@angular/forms';
 
 @Component({
-  // Components used in the template must be listed here (standalone component).
-  // FormsModule gives us [(ngModel)].
+  // Things the template needs are listed here (standalone component).
   imports: [FormsModule],
 
   // The HTML tag name for this component (<app-root></app-root> in index.html)
   selector: 'app-root',
 
-  // CSS file that styles only this component
+  // CSS file scoped to this component only
   styleUrl: './app.css',
 
   // HTML file that defines what this component shows
   templateUrl: './app.html',
 })
 export class App {
-  // Holds the text currently typed in the input box.
-  // signal('') means: a reactive value, starting as an empty string.
+  // Text currently typed in the input box.
   // Read it with newTodo(), change it with newTodo.set('...')
   newTodo = signal('');
 
-  // Holds the list of all tasks.
-  // The type { text: string; done: boolean }[] means: an array of objects,
-  // each with a text (the task name) and done (true if completed).
-  // It starts as an empty array [].
+  // The list of tasks. The type { text: string; done: boolean }[] means
+  // "an array of objects, each with a text and a done flag".
+  // It starts as an empty array.
   todos = signal<{ text: string; done: boolean }[]>([]);
 
-  // Runs when the user clicks "Add" or presses Enter
+  // Position (index) of the task being edited.
+  // null means "not editing", so the form is in normal "Add" mode.
+  // number | null means the signal holds either a number or null.
+  editingIndex = signal<number | null>(null);
+
+  // Runs when the user clicks "Add"/"Update" or presses Enter.
+  // It works in two modes: add a new task, or update the task being edited.
   addTodo() {
-    // Read the current input value and remove spaces from both ends
-    // so "   " (only spaces) becomes "" (empty)
+    // Read the input and trim spaces from both ends
     const text = this.newTodo().trim();
 
-    // If the text is empty, stop here. This prevents blank tasks.
+    // Empty text? Stop here, so no blank tasks are created.
     if (!text) return;
 
-    // update() gives us the current list and lets us return a new one.
-    // [...list, {...}] copies all old tasks and adds the new task at the end.
-    // We create a NEW array instead of using push(), so Angular detects the change.
-    this.todos.update(list => [...list, { text, done: false }]);
+    // Which task are we editing? (null if none)
+    const index = this.editingIndex();
 
-    // Clear the input box. Because of two-way binding,
-    // setting the signal also clears the text on screen.
+    if (index !== null) {
+      // EDIT MODE: build a new list with map().
+      // For the task at this position, copy it with { ...todo, text }
+      // (same "done" value, new text). All other tasks stay as they are.
+      this.todos.update(list =>
+        list.map((todo, i) => (i === index ? { ...todo, text } : todo))
+      );
+
+      // Leave edit mode
+      this.editingIndex.set(null);
+    } else {
+      // ADD MODE: copy the old tasks and add the new one at the end.
+      // We create a NEW array (instead of push) so Angular sees the change.
+      this.todos.update(list => [...list, { text, done: false }]);
+    }
+
+    // Clear the input box in both modes
     this.newTodo.set('');
+  }
+
+  // Runs when the user clicks "edit". index is the position of that task.
+  editTodo(index: number) {
+    // Put the OLD text into the input box.
+    // [value]="newTodo()" in the template shows it automatically.
+    this.newTodo.set(this.todos()[index].text);
+
+    // Remember which task is being edited
+    this.editingIndex.set(index);
+  }
+
+  // Runs when the user clicks "Cancel" or presses Escape.
+  // Leaves edit mode without saving any change.
+  cancelEdit() {
+    this.editingIndex.set(null);
+    this.newTodo.set('');
+  }
+
+  // Runs when a checkbox is clicked. Flips done: true <-> false.
+  toggleDone(index: number) {
+    // We REPLACE the object with a copy ({ ...todo, done: !todo.done })
+    // instead of changing it, so the signal notices the update.
+    this.todos.update(list =>
+      list.map((todo, i) => (i === index ? { ...todo, done: !todo.done } : todo))
+    );
   }
 
   // Runs when the user clicks "delete". index is the position of that task.
   deleteTodo(index: number) {
-    // filter() keeps only the items that pass the test.
+    const editing = this.editingIndex();
+
+    // Positions shift after a delete, so the edit position must be fixed:
+    if (editing === index) {
+      // The task being edited was deleted: cancel the edit.
+      this.cancelEdit();
+    } else if (editing !== null && editing > index) {
+      // The edited task was after the deleted one,
+      // so it moved up by one position.
+      this.editingIndex.set(editing - 1);
+    }
+
+    // filter() keeps every task EXCEPT the one at this position.
     // _ is the item (unused), i is its position.
-    // i !== index keeps every task EXCEPT the one being deleted.
     this.todos.update(list => list.filter((_, i) => i !== index));
   }
 }
