@@ -1,17 +1,41 @@
 // Component: decorator that turns a class into an Angular component
 // signal: creates a reactive value that Angular tracks for changes
-import { Component, signal } from '@angular/core';
+// computed: creates a value that is calculated FROM other signals
+//           and updates by itself when they change
+import { Component, signal, computed, Input, Output, EventEmitter } from '@angular/core';
 
-// NgClass: the directive behind [ngClass]. It must be imported to be used.
-import { NgClass } from '@angular/common';
+// Pipes live in @angular/common. In a standalone component, each pipe
+// must be imported and listed in "imports" before the template can use it.
+//   DatePipe      -> | date
+//   UpperCasePipe -> | uppercase
+//   JsonPipe      -> | json
+// CHANGED: DecimalPipe (| number) is no longer imported here, because the
+// number pipe is now used inside ProgressSummary, not in app.html.
+import { DatePipe, UpperCasePipe, JsonPipe } from '@angular/common';
 
-// FormsModule: provides ngModel. Your template no longer uses ngModel,
-// so this import is optional now (see the note at the end).
+// FormsModule: provides ngModel. Your template does not use ngModel,
+// so this import is optional (you can remove it).
 import { FormsModule } from '@angular/forms';
 
+// NEW: the child component. To use <app-progress-summary> in app.html,
+// the class must be imported here AND listed in "imports" below.
+import { ProgressSummary } from './progress-summary';
 @Component({
-  // Things the template needs are listed here (standalone component).
-  imports: [FormsModule, NgClass],
+  selector: "app-todo-actions",
+  template: `
+    <button (click)="edit.emit(index)">edit</button>
+    <button (click)="remove.emit(index)">delete</button>
+    `,
+})
+export class TodoActions {
+  @Input({required: true}) index!: number;
+
+  @Output() edit = new EventEmitter<number>();
+  @Output() remove = new EventEmitter<number>();
+}
+@Component({
+  // CHANGED: DecimalPipe removed, ProgressSummary added.
+  imports: [FormsModule, DatePipe, UpperCasePipe, JsonPipe, ProgressSummary,TodoActions],
 
   // The HTML tag name for this component (<app-root></app-root> in index.html)
   selector: 'app-root',
@@ -24,97 +48,100 @@ import { FormsModule } from '@angular/forms';
 })
 export class App {
   // Text currently typed in the input box.
-  // Read it with newTodo(), change it with newTodo.set('...')
   newTodo = signal('');
 
-  // The list of tasks. The type { text: string; done: boolean }[] means
-  // "an array of objects, each with a text and a done flag".
-  // It starts as an empty array.
-  todos = signal<{ text: string; done: boolean }[]>([]);
+  // The list of tasks.
+  // Every task also has createdAt, a Date object.
+  // The date pipe needs a Date (or a timestamp / ISO string) to format.
+  todos = signal<{ text: string; done: boolean; createdAt: Date }[]>([]);
 
-  // Position (index) of the task being edited.
-  // null means "not editing", so the form is in normal "Add" mode.
-  // number | null means the signal holds either a number or null.
+  // Position (index) of the task being edited (null = normal "Add" mode)
   editingIndex = signal<number | null>(null);
 
-  // NEW: the maximum comfortable task length.
-  // The template compares the typed text length with this number.
-  maxLength = 30; 
+  // The maximum comfortable task length
+  maxLength = 30;
+
+  // Today's date, shown in the header with the date pipe.
+  // A plain value (not a signal) because it never changes while the app runs.
+  today = new Date();
+
+  // Percentage of finished tasks (0 to 100).
+  // computed() re-runs automatically whenever todos changes.
+  // This works because toggleDone() REPLACES the object with a copy,
+  // so the todos signal notices the change.
+  // NOTE: this value is now SENT to the child through [percent]="percentDone()".
+  percentDone = computed(() => {
+    const list = this.todos();
+    if (list.length === 0) return 0; // avoid dividing by zero
+    const done = list.filter(todo => todo.done).length;
+    return (done / list.length) * 100; // e.g. 33.3333333...
+  });
+
+  // Average number of characters per task, e.g. 11.6666...
+  // A long decimal on purpose: the number pipe (inside the child) rounds it.
+  // NOTE: this value is SENT to the child through [averageLength]="averageLength()".
+  averageLength = computed(() => {
+    const list = this.todos();
+    if (list.length === 0) return 0;
+    const total = list.reduce((sum, todo) => sum + todo.text.length, 0);
+    return total / list.length;
+  });
 
   // Runs when the user clicks "Add"/"Update" or presses Enter.
-  // It works in two modes: add a new task, or update the task being edited.
   addTodo() {
-    // Read the input and trim spaces from both ends
     const text = this.newTodo().trim();
-
-    // Empty text? Stop here, so no blank tasks are created.
     if (!text) return;
 
-    // Which task are we editing? (null if none)
     const index = this.editingIndex();
 
     if (index !== null) {
-      // EDIT MODE: build a new list with map().
-      // For the task at this position, copy it with { ...todo, text }
-      // (same "done" value, new text). All other tasks stay as they are.
+      // EDIT MODE: only the text changes.
+      // { ...todo, text } keeps done AND createdAt from the old task.
       this.todos.update(list =>
         list.map((todo, i) => (i === index ? { ...todo, text } : todo))
       );
-
-      // Leave edit mode
       this.editingIndex.set(null);
     } else {
-      // ADD MODE: copy the old tasks and add the new one at the end.
-      // We create a NEW array (instead of push) so Angular sees the change.
-      this.todos.update(list => [...list, { text, done: false }]);
+      // ADD MODE: new tasks get createdAt: new Date()
+      // (the exact moment the task is added).
+      this.todos.update(list => [
+        ...list,
+        { text, done: false, createdAt: new Date() },
+      ]);
     }
 
-    // Clear the input box in both modes
     this.newTodo.set('');
   }
 
-  // Runs when the user clicks "edit". index is the position of that task.
+  // Copies the old text into the input box and remembers the position
   editTodo(index: number) {
-    // Put the OLD text into the input box.
-    // [value]="newTodo()" in the template shows it automatically.
     this.newTodo.set(this.todos()[index].text);
-
-    // Remember which task is being edited
     this.editingIndex.set(index);
   }
 
-  // Runs when the user clicks "Cancel" or presses Escape.
-  // Leaves edit mode without saving any change.
+  // Leaves edit mode without saving
   cancelEdit() {
     this.editingIndex.set(null);
     this.newTodo.set('');
   }
 
-  // Runs when a checkbox is clicked. Flips done: true <-> false.
+  // Flips done: true <-> false for the task at this position
   toggleDone(index: number) {
-    // We REPLACE the object with a copy ({ ...todo, done: !todo.done })
-    // instead of changing it, so the signal notices the update.
     this.todos.update(list =>
       list.map((todo, i) => (i === index ? { ...todo, done: !todo.done } : todo))
     );
   }
 
-  // Runs when the user clicks "delete". index is the position of that task.
+  // Deletes the task at this position and fixes the edit position
   deleteTodo(index: number) {
     const editing = this.editingIndex();
 
-    // Positions shift after a delete, so the edit position must be fixed:
     if (editing === index) {
-      // The task being edited was deleted: cancel the edit.
       this.cancelEdit();
     } else if (editing !== null && editing > index) {
-      // The edited task was after the deleted one,
-      // so it moved up by one position.
       this.editingIndex.set(editing - 1);
     }
 
-    // filter() keeps every task EXCEPT the one at this position.
-    // _ is the item (unused), i is its position.
     this.todos.update(list => list.filter((_, i) => i !== index));
   }
 }

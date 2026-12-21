@@ -1,9 +1,20 @@
-h2 {
-  color: royalblue;
-}
-
+/* Applied with [class.done]: finished tasks */
 .done {
   text-decoration: line-through;
   color: gray;
 }
 
+/* Applied with [ngClass]: the task being edited */
+.editing {
+  background: #fff3cd;
+}
+
+/* Applied with [ngClass]: every second row */
+.striped {
+  background: #f5f5f5;
+}
+
+/* Applied with [class.too-long]: input border turns red */
+.too-long {
+  border: 2px solid red;
+}
