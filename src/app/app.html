@@ -13,8 +13,22 @@
 -->
 <p>Today: {{ today | date:'fullDate' }}</p>
 
-<!-- Input: manual two-way binding -->
+<!--
+  NEW (lifecycle): live clock.
+  clock is a signal that app.ts updates every second with setInterval.
+  The interval is STARTED in ngOnInit and STOPPED in ngOnDestroy.
+  'mediumTime' is a ready-made date format, e.g. 3:45:10 PM
+-->
+<p>Time now: {{ clock() | date:'mediumTime' }}</p>
+
+<!--
+  Input: manual two-way binding.
+  NEW: #todoInput is a "template reference variable" (a name tag on this element).
+  app.ts finds it with @ViewChild('todoInput') and calls focus() on it inside
+  ngAfterViewInit, so the cursor is in this box when the page opens.
+-->
 <input
+  #todoInput
   placeholder="Write your task here"
   [value]="newTodo()"
   [class.too-long]="newTodo().length > maxLength"
@@ -30,9 +44,7 @@
 
 <!--
   PIPE: uppercase on a ternary result.
-  Parentheses are needed so the pipe applies to the WHOLE ternary result:
-    (condition ? 'a' : 'b') | uppercase
-  Without them the pipe would apply only to 'b'.
+  Parentheses are needed so the pipe applies to the WHOLE ternary result.
   Shows ADD MODE or EDIT MODE.
 -->
 <p>
@@ -49,30 +61,9 @@
 <hr>
 
 <!--
-  The Progress line is shown by the CHILD component
-  <app-progress-summary>. The parent sends data INTO the child with
-  PROPERTY BINDING (square brackets):
-
-    [percent]="percentDone()"
-        left side  = the child's @Input() property name   (percent)
-        right side = a value from THIS (parent) component (percentDone())
-        Note the () : percentDone is a computed SIGNAL in the parent,
-        so we CALL it to get the number. The child just receives a plain number.
-
-    [averageLength]="averageLength()"
-        same idea. Both of these are @Input({ required: true }) in the child.
-        If you delete one of them, Angular shows a compile error.
-
-    label="Task progress"
-        NO square brackets = a fixed text string, passed as it is.
-        label is the OPTIONAL @Input(). Try deleting this line:
-        the child falls back to its default value, 'Progress'.
-
-  When todos changes -> percentDone() changes -> Angular automatically
-  updates the child's input -> the child's text refreshes by itself.
-
-  (The number pipe explanation is with the template in
-  progress-summary.ts: '1.0-0' = no decimals, '1.1-1' = exactly 1 decimal.)
+  The Progress line is shown by the CHILD component <app-progress-summary>.
+  [percent] and [averageLength] send numbers INTO the child (property binding).
+  label="Task progress" is a fixed text (no square brackets).
 -->
 @if (todos().length > 0) {
   <app-progress-summary
@@ -91,14 +82,7 @@
     </span>
 
     <!--
-      PIPE: date with a CUSTOM format string.
-      The format is written with letters:
-        dd   day of month with 2 digits (05)
-        MMM  short month name (Dec)
-        yyyy 4-digit year (2026)
-        h    hour 1-12      mm minutes      a   AM / PM
-      Result: 20 Dec 2026, 3:45 PM
-      You can also pass a time zone as a 3rd argument: date:'short':'UTC'
+      PIPE: date with a CUSTOM format string. Result: 20 Dec 2026, 3:45 PM
     -->
     <small>({{ todo.createdAt | date:'dd MMM yyyy, h:mm a' }})</small>
 
@@ -107,12 +91,16 @@
     }
 
     <!--
-      [index]="$index"   INPUT: parent -> child (square brackets)
-      (edit), (remove)   OUTPUT: child -> parent (round brackets)
-      $event             the value the child passed to emit()
+      [index]="$index"        INPUT: parent -> child (square brackets)
+      [taskText]="todo.text"  NEW INPUT: the task's text. Whenever it changes
+                              (task edited, or tasks shift after a delete),
+                              the child's ngOnChanges runs and rebuilds its tooltip.
+      (edit), (remove)        OUTPUT: child -> parent (round brackets)
+      $event                  the value the child passed to emit()
     -->
     <app-todo-actions
       [index]="$index"
+      [taskText]="todo.text"
       (edit)="editTodo($event)"
       (remove)="deleteTodo($event)" />
   </li>
@@ -120,13 +108,7 @@
 </ul>
 
 <!--
-  PIPE: json
-  Turns any object or array into formatted JSON text. It is a debugging tool:
-  it lets you SEE the raw data behind the list.
-  <pre> keeps the line breaks and indentation that json creates.
-
-  Notice: createdAt appears as an ISO string ("2026-12-20T09:45:00.000Z"),
-  because JSON has no Date type. The date pipe above formats the same value nicely.
+  PIPE: json - a debugging tool that shows the raw data behind the list.
 -->
 <details>
   <summary>Debug: raw data</summary>
